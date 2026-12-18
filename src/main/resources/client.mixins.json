@@ -31,15 +31,10 @@
     "ScreenMixin",
     "ShaderProgramAccessor",
     "WorldRendererAccessor",
-    "InventorySwitchMixin",
-    "EntityRendererMixin",
-    "LivingEntityRendererMixin",
-    "ClientWorldMixin",
-    "LivingEntityMixin",
-    "TextVisitFactoryMixin"
-
+    "InventorySwitchMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "refmap": "system-refmap.json"
 }

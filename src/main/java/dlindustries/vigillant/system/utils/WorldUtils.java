@@ -1,247 +1,184 @@
 package dlindustries.vigillant.system.utils;
 
+import dlindustries.vigillant.system.system;
+import java.util.Objects;
+import java.util.stream.Stream;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.item.*;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.ToolItem;
+import net.minecraft.item.ToolMaterial;
+import net.minecraft.item.ToolMaterials;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.*;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
+import net.minecraft.world.RaycastContext.FluidHandling;
+import net.minecraft.world.RaycastContext.ShapeType;
 import net.minecraft.world.chunk.WorldChunk;
 
-import java.util.Objects;
-import java.util.stream.Stream;
-
-import static dlindustries.vigillant.system.system.mc;
-
 public final class WorldUtils {
-	public static boolean isDeadBodyNearby() {
-		return mc.world.getPlayers().parallelStream()
-				.filter(e -> e != mc.player)
-				.filter(e -> e.squaredDistanceTo(mc.player) <= 36)
-				.anyMatch(LivingEntity::isDead);
-	}
+   public static boolean isDeadBodyNearby() {
+      return system.mc.world.getPlayers().parallelStream().filter((e) -> e != system.mc.player).filter((e) -> e.squaredDistanceTo(system.mc.player) <= (double)36.0F).anyMatch(LivingEntity::isDead);
+   }
 
-	public static Entity findNearestEntity(PlayerEntity toPlayer, float radius, boolean seeOnly) {
-		float mr = Float.MAX_VALUE;
-		Entity entity = null;
+   public static Entity findNearestEntity(PlayerEntity toPlayer, float radius, boolean seeOnly) {
+      float mr = Float.MAX_VALUE;
+      Entity entity = null;
 
-		assert mc.world != null;
-		for (Entity e : mc.world.getEntities()) {
-			float d = e.distanceTo(toPlayer);
+      assert system.mc.world != null;
 
-			if (e != toPlayer && d <= radius && mc.player.canSee(e) == seeOnly) {
-				if (d < mr) {
-					mr = d;
-					entity = e;
-				}
-			}
-		}
-		return entity;
-	}
+      for(Entity e : system.mc.world.getEntities()) {
+         float d = e.distanceTo(toPlayer);
+         if (e != toPlayer && d <= radius && system.mc.player.canSee(e) == seeOnly && d < mr) {
+            mr = d;
+            entity = e;
+         }
+      }
 
-	public static double distance(Vec3d fromVec, Vec3d toVec) {
-		return Math.sqrt(Math.pow(toVec.x - fromVec.x, 2) + Math.pow(toVec.y - fromVec.y, 2) + Math.pow(toVec.z - fromVec.z, 2));
-	}
+      return entity;
+   }
 
-	public static PlayerEntity findNearestPlayer(PlayerEntity toPlayer, float range, boolean seeOnly, boolean excludeFriends) {
-		float minRange = Float.MAX_VALUE;
-		PlayerEntity minPlayer = null;
+   public static double distance(Vec3d fromVec, Vec3d toVec) {
+      return Math.sqrt(Math.pow(toVec.x - fromVec.x, (double)2.0F) + Math.pow(toVec.y - fromVec.y, (double)2.0F) + Math.pow(toVec.z - fromVec.z, (double)2.0F));
+   }
 
-		for (PlayerEntity player : mc.world.getPlayers()) {
-			float distance = (float) distance(toPlayer.getPos(), player.getPos());
+   public static PlayerEntity findNearestPlayer(PlayerEntity toPlayer, float range, boolean seeOnly, boolean excludeFriends) {
+      float minRange = Float.MAX_VALUE;
+      PlayerEntity minPlayer = null;
 
+      for(PlayerEntity player : system.mc.world.getPlayers()) {
+         float distance = (float)distance(toPlayer.getPos(), player.getPos());
+         if (player != toPlayer && distance <= range && player.canSee(toPlayer) == seeOnly && distance < minRange) {
+            minRange = distance;
+            minPlayer = player;
+         }
+      }
 
+      return minPlayer;
+   }
 
-			if (player != toPlayer && distance <= range && player.canSee(toPlayer) == seeOnly) {
-				if (distance < minRange) {
-					minRange = distance;
-					minPlayer = player;
-				}
-			}
-		}
+   public static Vec3d getPlayerLookVec(float yaw, float pitch) {
+      float f = pitch * ((float)Math.PI / 180F);
+      float g = -yaw * ((float)Math.PI / 180F);
+      float h = MathHelper.cos(g);
+      float i = MathHelper.sin(g);
+      float j = MathHelper.cos(f);
+      float k = MathHelper.sin(f);
+      return new Vec3d((double)(i * j), (double)(-k), (double)(h * j));
+   }
 
-		return minPlayer;
-	}
+   public static Vec3d getPlayerLookVec(PlayerEntity player) {
+      return getPlayerLookVec(player.getYaw(), player.getPitch());
+   }
 
-	public static boolean isValuableLootNearby() {
-		if (mc.player == null || mc.world == null) return false;
+   public static HitResult getHitResult(double radius) {
+      return getHitResult(system.mc.player, false, system.mc.player.getYaw(), system.mc.player.getPitch(), radius);
+   }
 
-		Box area = new Box(
-				mc.player.getX() - 10, mc.player.getY() - 5, mc.player.getZ() - 10,
-				mc.player.getX() + 10, mc.player.getY() + 5, mc.player.getZ() + 10
-		);
+   public static HitResult getHitResult(PlayerEntity entity, boolean ignoreInvisibles, float yaw, float pitch, double distance) {
+      if (entity != null && system.mc.world != null) {
+         Vec3d cameraPosVec = entity.getCameraPosVec(RenderTickCounter.ONE.getTickDelta(true));
+         Vec3d rotationVec = getPlayerLookVec(yaw, pitch);
+         Vec3d range = cameraPosVec.add(rotationVec.x * distance, rotationVec.y * distance, rotationVec.z * distance);
+         HitResult result = system.mc.world.raycast(new RaycastContext(cameraPosVec, range, ShapeType.OUTLINE, FluidHandling.NONE, entity));
+         double e = distance * distance;
+         if (result != null) {
+            e = result.getPos().squaredDistanceTo(cameraPosVec);
+         }
 
-		int valuableArmorCount = 0;
-		for (Entity entity : mc.world.getEntities()) {
-			if (!(entity instanceof ItemEntity itemEntity)) continue;
-			if (!area.contains(entity.getPos())) continue;
+         Vec3d vec3d3 = cameraPosVec.add(rotationVec.x * distance, rotationVec.y * distance, rotationVec.z * distance);
+         Box box = entity.getBoundingBox().stretch(rotationVec.multiply(distance)).expand((double)1.0F, (double)1.0F, (double)1.0F);
+         EntityHitResult entityHitResult = ProjectileUtil.raycast(entity, cameraPosVec, vec3d3, box, (entityx) -> !entityx.isSpectator() && entityx.canHit() && (!entityx.isInvisible() || !ignoreInvisibles), e);
+         if (entityHitResult != null) {
+            Vec3d vec3d4 = entityHitResult.getPos();
+            double g = cameraPosVec.squaredDistanceTo(vec3d4);
+            if (distance > distance && g > Math.pow(distance, (double)2.0F) || g < e || result == null) {
+               result = (HitResult)(g > Math.pow(distance, (double)2.0F) ? BlockHitResult.createMissed(vec3d4, Direction.getFacing(rotationVec.x, rotationVec.y, rotationVec.z), BlockPos.ofFloored(vec3d4)) : entityHitResult);
+            }
+         }
 
-			ItemStack stack = itemEntity.getStack();
-			Item item = stack.getItem();
-			int count = stack.getCount();
-			if (item instanceof ArmorItem armor) {
-				RegistryEntry<ArmorMaterial> matEntry = armor.getMaterial();
-				ArmorMaterial mat = matEntry.value();
-				if (mat.equals(ArmorMaterials.DIAMOND.value())
-						|| mat.equals(ArmorMaterials.NETHERITE.value())) {
-					valuableArmorCount++;
-				}
-			}
-			else if (count > 32 && (item == Items.END_CRYSTAL
-					|| item == Items.OBSIDIAN
-					|| item == Items.ENDER_PEARL
-					|| item == Items.EXPERIENCE_BOTTLE)) {
-				return true;
-			}
-		}
-		return valuableArmorCount >= 2;
-	}
+         return result;
+      } else {
+         return null;
+      }
+   }
 
-	public static Vec3d getPlayerLookVec(float yaw, float pitch) {
-		float f = pitch * 0.017453292F;
-		float g = -yaw * 0.017453292F;
+   public static void placeBlock(BlockHitResult blockHit, boolean swingHand) {
+      ActionResult result = system.mc.interactionManager.interactBlock(system.mc.player, Hand.MAIN_HAND, blockHit);
+      if (result.isAccepted() && result.shouldSwingHand() && swingHand) {
+         system.mc.player.swingHand(Hand.MAIN_HAND);
+      }
 
-		float h = MathHelper.cos(g);
-		float i = MathHelper.sin(g);
-		float j = MathHelper.cos(f);
-		float k = MathHelper.sin(f);
+   }
 
-		return new Vec3d((i * j), (-k), (h * j));
-	}
+   public static Stream<WorldChunk> getLoadedChunks() {
+      int radius = Math.max(2, system.mc.options.getClampedViewDistance()) + 3;
+      int diameter = radius * 2 + 1;
+      ChunkPos center = system.mc.player.getChunkPos();
+      ChunkPos min = new ChunkPos(center.x - radius, center.z - radius);
+      ChunkPos max = new ChunkPos(center.x + radius, center.z + radius);
+      return Stream.iterate(min, (pos) -> {
+         int x = pos.x;
+         int z = pos.z;
+         ++x;
+         if (x > max.x) {
+            x = min.x;
+            ++z;
+         }
 
-	public static Vec3d getPlayerLookVec(PlayerEntity player) {
-		return getPlayerLookVec(player.getYaw(), player.getPitch());
-	}
+         if (z > max.z) {
+            throw new IllegalStateException("Stream limit didn't work.");
+         } else {
+            return new ChunkPos(x, z);
+         }
+      }).limit((long)diameter * (long)diameter).filter((c) -> system.mc.world.isChunkLoaded(c.x, c.z)).map((c) -> system.mc.world.getChunk(c.x, c.z)).filter(Objects::nonNull);
+   }
 
-	public static HitResult getHitResult(double radius) {
-		return getHitResult(mc.player, false, mc.player.getYaw(), mc.player.getPitch(), radius);
-	}
+   public static boolean isShieldFacingAway(PlayerEntity player) {
+      if (system.mc.player != null && player != null) {
+         Vec3d toAttacker = new Vec3d(system.mc.player.getX() - player.getX(), (double)0.0F, system.mc.player.getZ() - player.getZ());
+         if (toAttacker.lengthSquared() < 1.0E-6) {
+            return false;
+         } else {
+            Vec3d facing = player.getRotationVector(0.0F, player.getHeadYaw());
+            return facing.dotProduct(toAttacker.normalize()) <= (double)0.0F;
+         }
+      } else {
+         return false;
+      }
+   }
 
-	public static HitResult getHitResult(PlayerEntity entity, boolean ignoreInvisibles, float yaw, float pitch, double distance) {
-		if (entity == null || mc.world == null) return null;
+   public static boolean isTool(ItemStack itemStack) {
+      if (!(itemStack.getItem() instanceof ToolItem)) {
+         return false;
+      } else {
+         ToolMaterial material = ((ToolItem)itemStack.getItem()).getMaterial();
+         return material == ToolMaterials.DIAMOND || material == ToolMaterials.NETHERITE;
+      }
+   }
 
-		double d = distance;
-		Vec3d cameraPosVec = entity.getCameraPosVec(RenderTickCounter.ONE.getTickDelta(true));
-		Vec3d rotationVec = getPlayerLookVec(yaw, pitch);
-		Vec3d range = cameraPosVec.add(rotationVec.x * d, rotationVec.y * d, rotationVec.z * d);
+   public static boolean isCrit(PlayerEntity player, Entity target) {
+      return player.getAttackCooldownProgress(0.5F) > 0.9F && player.fallDistance > 0.0F && !player.isOnGround() && !player.isClimbing() && !player.isSubmergedInWater() && !player.hasStatusEffect(StatusEffects.BLINDNESS) && target instanceof LivingEntity;
+   }
 
-		HitResult result = mc.world.raycast(new RaycastContext(cameraPosVec, range, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, entity));
+   public static void hitEntity(Entity entity, boolean swingHand) {
+      system.mc.interactionManager.attackEntity(system.mc.player, entity);
+      if (swingHand) {
+         system.mc.player.swingHand(Hand.MAIN_HAND);
+      }
 
-		double e = d * d;
-		d = distance;
-
-		if (result != null) {
-			e = result.getPos().squaredDistanceTo(cameraPosVec);
-		}
-
-		Vec3d vec3d3 = cameraPosVec.add(rotationVec.x * d, rotationVec.y * d, rotationVec.z * d);
-		Box box = entity.getBoundingBox().stretch(rotationVec.multiply(d)).expand(1.0, 1.0, 1.0);
-
-		EntityHitResult entityHitResult = ProjectileUtil.raycast(entity, cameraPosVec, vec3d3, box, (entityx) ->
-				!entityx.isSpectator() && entityx.canHit() && (!entityx.isInvisible() || !ignoreInvisibles), e);
-
-		if (entityHitResult != null) {
-			Vec3d vec3d4 = entityHitResult.getPos();
-			double g = cameraPosVec.squaredDistanceTo(vec3d4);
-
-			if ((distance > distance && g > Math.pow(distance, 2)) || (g < e || result == null)) {
-				result = g > Math.pow(distance, 2)
-						? BlockHitResult.createMissed(vec3d4, Direction.getFacing(rotationVec.x, rotationVec.y, rotationVec.z), BlockPos.ofFloored(vec3d4))
-						: entityHitResult;
-			}
-		}
-
-		return result;
-	}
-
-
-	public static void placeBlock(BlockHitResult blockHit, boolean swingHand) {
-		ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHit);
-		if (result.isAccepted() && result.shouldSwingHand() && swingHand) mc.player.swingHand(Hand.MAIN_HAND);
-	}
-
-	public static Stream<WorldChunk> getLoadedChunks() {
-		int radius = Math.max(2, mc.options.getClampedViewDistance()) + 3;
-		int diameter = radius * 2 + 1;
-
-		ChunkPos center = mc.player.getChunkPos();
-		ChunkPos min = new ChunkPos(center.x - radius, center.z - radius);
-		ChunkPos max = new ChunkPos(center.x + radius, center.z + radius);
-
-		return Stream.iterate(min, pos -> {
-					int x = pos.x;
-					int z = pos.z;
-					x++;
-					if (x > max.x) {
-						x = min.x;
-						z++;
-					}
-					if (z > max.z)
-						throw new IllegalStateException("Stream limit didn't work.");
-
-					return new ChunkPos(x, z);
-
-				}).limit((long) diameter * diameter)
-				.filter(c -> mc.world.isChunkLoaded(c.x, c.z))
-				.map(c -> mc.world.getChunk(c.x, c.z)).filter(Objects::nonNull);
-	}
-
-    /*
-                NORTH
-
-        WEST      +      EAST
-
-                SOUTH
-     */
-
-	public static boolean isShieldFacingAway(PlayerEntity player) {
-		if (mc.player != null && player != null) {
-			Vec3d playerPos = mc.player.getPos();
-			Vec3d targetPos = player.getPos();
-
-			Vec3d directionToPlayer = playerPos.subtract(targetPos).normalize();
-
-			float yaw = player.getYaw();
-			float pitch = player.getPitch();
-			Vec3d facingDirection = new Vec3d(
-					-Math.sin(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch)),
-					-Math.sin(Math.toRadians(pitch)),
-					Math.cos(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch))
-			).normalize();
-
-			double dotProduct = facingDirection.dotProduct(directionToPlayer);
-
-			return dotProduct < 0;
-		}
-		return false;
-	}
-
-	public static boolean isTool(ItemStack itemStack) {
-		if (!(itemStack.getItem() instanceof ToolItem)) {
-			return false;
-		}
-		ToolMaterial material = ((ToolItem) itemStack.getItem()).getMaterial();
-		return material == ToolMaterials.DIAMOND || material == ToolMaterials.NETHERITE;
-	}
-
-	public static boolean isCrit(PlayerEntity player, Entity target) {
-		return player.getAttackCooldownProgress(0.5F) > 0.9F && player.fallDistance > 0.0F && !player.isOnGround() && !player.isClimbing() && !player.isSubmergedInWater() && !player.hasStatusEffect(StatusEffects.BLINDNESS) && target instanceof LivingEntity;
-	}
-
-	public static void hitEntity(Entity entity, boolean swingHand) {
-		mc.interactionManager.attackEntity(mc.player, entity);
-
-		if (swingHand)
-			mc.player.swingHand(Hand.MAIN_HAND);
-	}
+   }
 }

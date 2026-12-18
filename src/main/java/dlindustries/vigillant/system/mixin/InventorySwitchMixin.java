@@ -1,33 +1,42 @@
 package dlindustries.vigillant.system.mixin;
 
+import dlindustries.vigillant.system.system;
+import dlindustries.vigillant.system.module.modules.crystal.DhandMod;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.option.KeyBinding;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dlindustries.vigillant.system.module.modules.crystal.DhandMod;
-import dlindustries.vigillant.system.system;
 
-@Mixin(MinecraftClient.class)
+@Mixin({MinecraftClient.class})
 public class InventorySwitchMixin {
-    @Inject(method = "handleInputEvents", at = @At("HEAD"), cancellable = true)
-    private void onInventoryKeyPress(CallbackInfo ci) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        KeyBinding inventoryKey = client.options.inventoryKey;
+   @Inject(
+      method = {"handleInputEvents"},
+      at = {@At("HEAD")}
+   )
+   private void onInventoryKeyPress(CallbackInfo ci) {
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.player != null && client.currentScreen == null) {
+         DhandMod module = system.INSTANCE.getModuleManager().getModule(DhandMod.class);
+         if (module != null && module.isEnabled()) {
+            if (client.interactionManager == null || !client.interactionManager.hasRidingInventory()) {
+               KeyBinding inventoryKey = client.options.inventoryKey;
+               if (inventoryKey.wasPressed()) {
+                  if (DhandMod.handleInventoryKey()) {
+                     inventoryKey.setPressed(false);
+                  }
+               }
+            }
+         }
+      }
+   }
 
-        if (!inventoryKey.wasPressed() || client.currentScreen != null) {
-            return; // Ignore if not pressing inventory key or screen is open
-        }
-
-        DhandMod module = system.INSTANCE.getModuleManager().getModule(DhandMod.class);
-        if (module != null && module.isEnabled()) {
-            DhandMod.handleInventoryKey();
-            inventoryKey.setPressed(false);
-            ci.cancel(); // Block vanilla handling
-        } else {
-            client.setScreen(new InventoryScreen(client.player));
-        }
-    }
+   @Inject(
+      method = {"handleInputEvents"},
+      at = {@At("TAIL")}
+   )
+   private void openDhandInventory(CallbackInfo ci) {
+      DhandMod.openInventoryIfPending();
+   }
 }
