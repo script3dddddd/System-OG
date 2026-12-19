@@ -1,3 +1,6 @@
+## It's an older version of System client with some changes. Half vibecoded but at least it doesnt flag
+
+
 <div align="center">
     <img src="https://img.shields.io/github/issues/DLindustries/System?style=flat" alt="issues">
     <img src="https://img.shields.io/badge/license-GPLV3-green" alt="License">
