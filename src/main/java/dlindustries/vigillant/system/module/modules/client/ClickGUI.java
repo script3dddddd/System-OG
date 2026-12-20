@@ -12,6 +12,7 @@ import dlindustries.vigillant.system.module.setting.Setting;
 import dlindustries.vigillant.system.utils.EncryptedString;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.network.packet.s2c.play.OpenScreenS2CPacket;
+import org.lwjgl.glfw.GLFW;
 
 public final class ClickGUI extends Module implements PacketReceiveListener {
    public static final NumberSetting red = new NumberSetting(EncryptedString.of("Red"), (double)0.0F, (double)255.0F, (double)10.0F, (double)1.0F);
@@ -28,7 +29,7 @@ public final class ClickGUI extends Module implements PacketReceiveListener {
    public static final BooleanSetting antiAliasing;
 
    public ClickGUI() {
-      super(EncryptedString.of("System"), EncryptedString.of("Client developed by DL-industries"), 344, Category.CLIENT);
+      super(EncryptedString.of("System"), EncryptedString.of("Client developed by DL-industries"), GLFW.GLFW_KEY_INSERT, Category.CLIENT);
       red.setValue((double)10.0F);
       green.setValue((double)10.0F);
       blue.setValue((double)50.0F);

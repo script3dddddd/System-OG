@@ -34,12 +34,17 @@ public final class DhandMod extends Module {
          MinecraftClient client = MinecraftClient.getInstance();
          if (client.player != null && client.currentScreen == null) {
             int totemSlot = module.slotSetting.getValueInt() - 1;
-            if (client.player.getInventory().selectedSlot != totemSlot && !module.simulateHotbarKey(client, totemSlot)) {
-               client.player.getInventory().selectedSlot = totemSlot;
+            if (client.player.getInventory().selectedSlot != totemSlot) {
+               if (!module.simulateHotbarKey(client, totemSlot)) {
+                  client.player.getInventory().selectedSlot = totemSlot;
+               }
+
+               delayTicks = module.delaySetting.getValueInt();
+            } else {
+               delayTicks = 0;
             }
 
             openPending = true;
-            delayTicks = module.delaySetting.getValueInt();
             return true;
          } else {
             return false;
